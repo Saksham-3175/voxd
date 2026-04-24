@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "voxd"
+version = "0.2.0"
+description = "Local, private, system-wide speech-to-text dictation for Linux"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Saksham", github = "Saksham-3175" }]
+keywords = ["speech-to-text", "dictation", "whisper", "linux", "i3", "sway"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "faster-whisper>=1.0.0",
+    "sounddevice>=0.5.0",
+    "scipy>=1.10.0",
+    "numpy>=1.24.0",
+    "webrtcvad>=2.0.10",
+    "setuptools<81",
+]
+
+[project.urls]
+Homepage = "https://github.com/Saksham-3175/voxd"
+Issues = "https://github.com/Saksham-3175/voxd/issues"
+
+[project.scripts]
+voxd = "voxd.daemon:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
