@@ -25,7 +25,7 @@ import sounddevice as sd
 import scipy.io.wavfile as wav
 
 # --- Version ---
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 # --- Configuration ---
 SOCKET_PATH = "/tmp/dictation.sock"
@@ -217,29 +217,58 @@ def transcribe(audio, device="cpu"):
         wav.write(tmp_path, SAMPLE_RATE, audio)
 
     try:
-        segments, info = m.transcribe(
-            tmp_path,
-            beam_size=5,
-            language="en",
-            initial_prompt=INITIAL_PROMPT,
-            no_speech_threshold=NO_SPEECH_THRESHOLD,       # v0.2: hallucination guard
-            condition_on_previous_text=False,              # v0.2: prevent repetition loops
-        )
+        try:
+            segments, info = m.transcribe(
+                tmp_path,
+                beam_size=5,
+                language="en",
+                initial_prompt=INITIAL_PROMPT,
+                no_speech_threshold=NO_SPEECH_THRESHOLD,       # v0.2: hallucination guard
+                condition_on_previous_text=False,              # v0.2: prevent repetition loops
+            )
 
-        text_parts = []
-        for segment in segments:
-            if cancel_event.is_set():
-                break
+            text_parts = []
+            for segment in segments:
+                if cancel_event.is_set():
+                    break
             # v0.2: drop low-confidence segments
-            if segment.avg_logprob >= LOGPROB_THRESHOLD:
-                text_parts.append(segment.text)
-            else:
-                print(
-                    f"[voxd] Dropped segment (logprob={segment.avg_logprob:.2f}): {segment.text!r}",
-                    file=sys.stderr,
-                )
+                if segment.avg_logprob >= LOGPROB_THRESHOLD:
+                    text_parts.append(segment.text)
+                else:
+                    print(
+                        f"[voxd] Dropped segment (logprob={segment.avg_logprob:.2f}): {segment.text!r}",
+                        file=sys.stderr,
+                    )
 
-        text = " ".join(text_parts).strip()
+            text = " ".join(text_parts).strip()
+        
+        except Exception as e:
+            if "libcublas" in str(e) or "CUDA" in str(e) or "cublas" in str(e).lower():
+                print(f"[voxd] CUDA inference failed ({e}), falling back to CPU", file=sys.stderr)
+                notify("CUDA failed — retrying on CPU", "normal")
+                # Force unload the broken CUDA model
+                with model_lock:
+                    del model
+                    model = None
+                    current_device = None
+                import gc; gc.collect()
+                # Reload on CPU and retry once
+                m = load_model(device="cpu")
+                segments, info = m.transcribe(
+                    tmp_path,
+                    beam_size=5,
+                    language="en",
+                    initial_prompt=INITIAL_PROMPT,
+                    no_speech_threshold=NO_SPEECH_THRESHOLD,
+                    condition_on_previous_text=False,
+                )
+                text = " ".join(
+                    s.text for s in segments
+                    if s.avg_logprob >= LOGPROB_THRESHOLD
+                ).strip()
+            else:
+                raise
+            
     finally:
         os.unlink(tmp_path)
 
