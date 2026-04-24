@@ -158,6 +158,13 @@ Persist across reboots by adding to `~/.xprofile` or your WM startup.
 **CUDA model loads but `cancel` doesn't respond instantly**
 → Cancel fires before the *next segment* finishes decoding — beam search on a given segment runs to completion. This is expected behavior for CTranslate2's streaming API.
 
+**`Library libcublas.so.12 not found` on CUDA 13.x**
+→ ctranslate2 expects .so.12 but CUDA 13 ships .so.13. Fix:
+  ```bash
+  sudo ln -s /opt/cuda/lib64/libcublas.so.13 /opt/cuda/lib64/libcublas.so.12
+  sudo ln -s /opt/cuda/lib64/libcublasLt.so.13 /opt/cuda/lib64/libcublasLt.so.12
+  sudo ldconfig
+```
 ## Architecture
 
 ```
